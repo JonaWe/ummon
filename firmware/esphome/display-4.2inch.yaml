@@ -1,3 +1,6 @@
+substitutions:
+  display_interval_min: "1"   # partial refresh
+
 font:
   - file: "gfonts://Roboto@700"
     id: font_xl
@@ -44,7 +47,7 @@ display:
       number: GPIO3
       inverted: true
     full_update_every: 10
-    update_interval: 60s
+    update_interval: ${display_interval_min}min
     lambda: |-
       if (id(blank_screen)) return;
       const Color K = Color::BLACK;

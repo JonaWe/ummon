@@ -1,3 +1,6 @@
+substitutions:
+  display_interval_min: "3"   # full refresh only
+
 font:
   - file: "gfonts://Roboto@700"
     id: font_big
@@ -37,7 +40,7 @@ display:
     enable_pin:
       number: GPIO3
       inverted: true
-    update_interval: 60s
+    update_interval: ${display_interval_min}min
     full_update_every: 1
     lambda: |-
       if (id(blank_screen)) return;   // buffer stays white -> full refresh to white

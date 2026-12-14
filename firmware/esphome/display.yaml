@@ -1,7 +1,31 @@
+esphome:
+  # Apply the interval restored from flash; -100 runs after all components (incl. epd) are set up
+  on_boot:
+    priority: -100
+    then:
+      - script.execute: apply_interval
+
 globals:
   - id: blank_screen
     type: bool
     initial_value: 'false'
+
+number:
+  - platform: template
+    id: display_interval
+    name: "Display-Intervall"
+    icon: mdi:timer-outline
+    entity_category: config
+    unit_of_measurement: min
+    mode: box
+    min_value: 1
+    max_value: 60
+    step: 1
+    initial_value: ${display_interval_min}   # default per panel, set in display-*.yaml
+    restore_value: true
+    optimistic: true
+    on_value:
+      - script.execute: apply_interval
 
 switch:
   - platform: template
@@ -19,6 +43,17 @@ switch:
       - script.execute: apply_blank
 
 script:
+  # Applies the configured interval; while blanked the poller stays suspended
+  - id: apply_interval
+    then:
+      - if:
+          condition:
+            lambda: return !id(blank_screen);
+          then:
+            - component.resume:
+                id: epd
+                update_interval: !lambda return id(display_interval).state * 60000;
+
   - id: apply_blank
     mode: restart
     then:
@@ -26,7 +61,7 @@ script:
           condition:
             not:
               epaper_spi.is_updating: epd
-      - component.resume: epd
+      - script.execute: apply_interval
       - epaper_spi.full_update_next: epd
       - component.update: epd
       # Stops only the polling timer, the refresh started above still completes

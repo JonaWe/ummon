@@ -1,3 +1,6 @@
+substitutions:
+  display_interval_min: "3"   # full refresh only
+
 color:
   - id: black
     red: 0%
@@ -68,7 +71,7 @@ display:
       number: GPIO3
       inverted: true
     full_update_every: 1
-    update_interval: 60s
+    update_interval: ${display_interval_min}min
     lambda: |-
       if (id(blank_screen)) return;
       const Color K = Color::BLACK;
