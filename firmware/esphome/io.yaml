@@ -22,19 +22,22 @@ output:
     id: led_pwr_out
     inverted: true
 
-light:
-  - platform: monochromatic
+switch:
+  - platform: output
     output: led_2_out
     id: led_2
     name: "LED 2"
-    restore_mode: ALWAYS_OFF
-  - platform: monochromatic
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: output
     output: led_3_out
     id: led_3
     name: "LED 3"
-    restore_mode: ALWAYS_OFF
-  - platform: monochromatic
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_OFF
+  - platform: output
     output: led_pwr_out
     id: led_pwr
     name: "Betriebs-LED"
-    restore_mode: ALWAYS_ON
+    entity_category: config
+    restore_mode: RESTORE_DEFAULT_ON
