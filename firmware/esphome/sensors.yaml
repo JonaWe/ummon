@@ -7,11 +7,16 @@ sensor:
     temperature:
       name: "Temperatur"
       id: sht_temp
+      accuracy_decimals: 1
       filters:
         - offset: ${temp_offset}
+        - round: 1
     humidity:
       name: "Luftfeuchtigkeit"
       id: sht_hum
+      accuracy_decimals: 1
+      filters:
+        - round: 1
   - platform: scd4x
     co2:
       name: "CO2"
