@@ -37,6 +37,7 @@ sensor:
     name: "WLAN-Signal"
   - platform: uptime
     name: "Betriebszeit"
+    type: timestamp
 
 text_sensor:
   - platform: version
