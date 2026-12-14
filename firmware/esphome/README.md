@@ -29,6 +29,14 @@ packages:
 
 Secrets come from `/config/esphome/secrets.yaml`, see `secrets.yaml.example` for the keys.
 
+## Displays
+
+| Display                    | Package                 | SW4 (RESE) |
+|----------------------------|-------------------------|------------|
+| Waveshare 2.66" (SSD1680)  | `display-2.66inch.yaml` | 3 Ω        |
+| Waveshare 4.2" V2 (SSD1683)| `display-4.2inch.yaml`  | 3 Ω        |
+| Waveshare 7.5" V2 (UC8179) | `display-7.5inch.yaml`  | 0.47 Ω     |
+
 ## Local development
 
 ```sh
