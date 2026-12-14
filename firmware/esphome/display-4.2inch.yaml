@@ -1,0 +1,103 @@
+font:
+  - file: "gfonts://Roboto@700"
+    id: font_xl
+    size: 54
+    glyphs: "0123456789.-°%"
+  - file: "gfonts://Roboto@700"
+    id: font_m
+    size: 30
+    glyphs: "0123456789-"
+  - file: "gfonts://Roboto"
+    id: font_s
+    size: 18
+    glyphs: "0123456789:-pmVOCNx"
+  - file: "gfonts://Roboto@700"
+    id: font_sb
+    size: 18
+    glyphs: " !DGLdefginrtuü"
+  - file: &mdi
+      type: web
+      url: "https://github.com/Templarian/MaterialDesign-Webfont/raw/v7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: icon_l
+    size: 52
+    glyphs: ["\U000F050F", "\U000F058E", "\U000F07E4"]   # thermometer, water-percent, molecule-co2
+  - file: *mdi
+    id: icon_s
+    size: 30
+    glyphs: [
+      "\U000F05E1",  # check-circle-outline
+      "\U000F11DC",  # window-open-variant
+      "\U000F002A",  # alert-outline
+      "\U000F1958",  # scent (VOC)
+      "\U000F0A71",  # smog (NOx)
+    ]
+display:
+  - platform: epaper_spi
+    id: epd
+    model: GooDisplay-GDEY042T81-4.2
+    rotation: 0
+    cs_pin: GPIO20
+    dc_pin: GPIO21
+    reset_pin: GPIO22
+    busy_pin: GPIO23
+    enable_pin:
+      number: GPIO3
+      inverted: true
+    full_update_every: 10
+    update_interval: 60s
+    lambda: |-
+      if (id(blank_screen)) return;
+      const Color K = Color::BLACK;
+
+      // Print a number, "--" while there is no value yet
+      auto num = [&](int x, int y, display::BaseFont *f, TextAlign a, float v, const char *fmt) {
+        if (std::isnan(v)) it.print(x, y, f, K, a, "--");
+        else it.printf(x, y, f, K, a, fmt, v);
+      };
+
+      // Row 1: temperature | humidity
+      it.print(4, 58, id(icon_l), K, TextAlign::CENTER_LEFT, "\U000F050F");
+      num(192, 58, id(font_xl), TextAlign::CENTER_RIGHT, id(sht_temp).state, "%.1f°");
+      it.print(208, 58, id(icon_l), K, TextAlign::CENTER_LEFT, "\U000F058E");
+      num(392, 58, id(font_xl), TextAlign::CENTER_RIGHT, id(sht_hum).state, "%.0f%%");
+      it.line(200, 10, 200, 108, K);
+      it.line(8, 118, 392, 118, K);
+
+      // Row 2: CO2 with status (UBA thresholds: <1000 good, <2000 elevated)
+      const float co2v = id(co2).state;
+      it.print(8, 160, id(icon_l), K, TextAlign::CENTER_LEFT, "\U000F07E4");
+      num(250, 181, id(font_xl), TextAlign::BASELINE_RIGHT, co2v, "%.0f");
+      it.print(256, 181, id(font_s), K, TextAlign::BASELINE_LEFT, "ppm");
+      if (!std::isnan(co2v)) {
+        const char *icon = co2v < 1000 ? "\U000F05E1" : co2v < 2000 ? "\U000F11DC" : "\U000F002A";
+        const char *text = co2v < 1000 ? "Gute Luft" : co2v < 2000 ? "Lüften" : "Dringend!";
+        it.print(392, 150, id(icon_s), K, TextAlign::CENTER_RIGHT, icon);
+        it.print(392, 180, id(font_sb), K, TextAlign::CENTER_RIGHT, text);
+      }
+
+      // CO2 scale 400..2000 ppm, hatched above 1000, triangle = current value
+      const int x0 = 16, x1 = 384, yb = 212;
+      const float lo = 400, hi = 2000;
+      auto px = [&](float v) { return (int) (x0 + (std::clamp(v, lo, hi) - lo) * (x1 - x0) / (hi - lo)); };
+      it.rectangle(x0, yb, x1 - x0 + 1, 9, K);
+      for (int x = px(1000) + 1; x < x1; x += 4) it.line(x, yb + 1, x, yb + 7, K);
+      it.line(px(1000), yb - 3, px(1000), yb + 11, K);
+      if (!std::isnan(co2v)) {
+        const int m = px(co2v);
+        it.filled_triangle(m - 6, yb - 10, m + 6, yb - 10, m, yb - 1, K);
+      }
+      it.print(x0, yb + 14, id(font_s), K, TextAlign::TOP_LEFT, "400");
+      it.print(px(1000), yb + 14, id(font_s), K, TextAlign::TOP_CENTER, "1000");
+      it.print(x1, yb + 14, id(font_s), K, TextAlign::TOP_RIGHT, "2000");
+      it.line(8, 244, 392, 244, K);
+
+      // Row 3: VOC | NOx | time
+      it.print(8, 272, id(icon_s), K, TextAlign::CENTER_LEFT, "\U000F1958");
+      num(100, 282, id(font_m), TextAlign::BASELINE_RIGHT, id(voc).state, "%.0f");
+      it.print(104, 282, id(font_s), K, TextAlign::BASELINE_LEFT, "VOC");
+      it.print(160, 272, id(icon_s), K, TextAlign::CENTER_LEFT, "\U000F0A71");
+      num(240, 282, id(font_m), TextAlign::BASELINE_RIGHT, id(nox).state, "%.0f");
+      it.print(244, 282, id(font_s), K, TextAlign::BASELINE_LEFT, "NOx");
+      auto now = id(ha_time).now();
+      if (now.is_valid())
+        it.strftime(392, 282, id(font_s), K, TextAlign::BASELINE_RIGHT, "%H:%M", now);

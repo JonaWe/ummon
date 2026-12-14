@@ -1,0 +1,35 @@
+substitutions:
+  temp_offset: "0"
+  altitude: 0m
+
+sensor:
+  - platform: sht4x
+    temperature:
+      name: "Temperatur"
+      id: sht_temp
+      filters:
+        - offset: ${temp_offset}
+    humidity:
+      name: "Luftfeuchtigkeit"
+      id: sht_hum
+  - platform: scd4x
+    co2:
+      name: "CO2"
+      id: co2
+    temperature:
+      name: "SCD41 Temperatur"
+      internal: true
+    humidity:
+      name: "SCD41 Luftfeuchtigkeit"
+      internal: true
+    altitude_compensation: ${altitude}
+  - platform: sgp4x
+    voc_index:
+      name: "VOC-Index"
+      id: voc
+    nox_index:
+      name: "NOx-Index"
+      id: nox
+    compensation:
+      temperature_source: sht_temp
+      humidity_source: sht_hum

@@ -1,0 +1,50 @@
+globals:
+  - id: blank_screen
+    type: bool
+    initial_value: 'false'
+
+switch:
+  - platform: template
+    id: display_switch
+    name: "Display"
+    icon: mdi:monitor
+    # No action at boot (default ALWAYS_OFF would blank the display), state comes from blank_screen
+    restore_mode: DISABLED
+    lambda: return !id(blank_screen);
+    turn_on_action:
+      - lambda: id(blank_screen) = false;
+      - script.execute: apply_blank
+    turn_off_action:
+      - lambda: id(blank_screen) = true;
+      - script.execute: apply_blank
+
+script:
+  - id: apply_blank
+    mode: restart
+    then:
+      - wait_until:
+          condition:
+            not:
+              epaper_spi.is_updating: epd
+      - component.resume: epd
+      - epaper_spi.full_update_next: epd
+      - component.update: epd
+      # Stops only the polling timer, the refresh started above still completes
+      - if:
+          condition:
+            lambda: return id(blank_screen);
+          then:
+            - component.suspend: epd
+
+binary_sensor:
+  - platform: gpio
+    id: sw3
+    internal: true
+    pin:
+      number: GPIO8
+      inverted: true
+      ignore_strapping_warning: true
+    filters:
+      - delayed_on: 30ms
+    on_press:
+      - switch.toggle: display_switch

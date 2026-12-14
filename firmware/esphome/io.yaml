@@ -1,0 +1,40 @@
+spi:
+  clk_pin: GPIO19
+  mosi_pin: GPIO18
+
+i2c:
+  sda: GPIO6
+  scl: GPIO7
+
+output:
+  - platform: ledc
+    pin: GPIO2
+    id: led_3_out
+    max_power: 5%
+  - platform: ledc
+    pin: GPIO0
+    id: led_2_out
+    max_power: 5%
+  - platform: ledc
+    pin:
+      number: GPIO5
+      ignore_strapping_warning: true
+    id: led_pwr_out
+    inverted: true
+
+light:
+  - platform: monochromatic
+    output: led_2_out
+    id: led_2
+    name: "LED 2"
+    restore_mode: ALWAYS_OFF
+  - platform: monochromatic
+    output: led_3_out
+    id: led_3
+    name: "LED 3"
+    restore_mode: ALWAYS_OFF
+  - platform: monochromatic
+    output: led_pwr_out
+    id: led_pwr
+    name: "Betriebs-LED"
+    restore_mode: ALWAYS_ON

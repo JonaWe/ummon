@@ -1,0 +1,82 @@
+font:
+  - file: "gfonts://Roboto@700"
+    id: font_big
+    size: 34
+    glyphs: "0123456789.-°C%"
+  - file: "gfonts://Roboto@700"
+    id: font_val
+    size: 26
+    glyphs: "0123456789-"
+  - file: "gfonts://Roboto"
+    id: font_unit
+    size: 14
+    glyphs: "pmVOCNx"
+  - file: &mdi
+      type: web
+      url: "https://github.com/Templarian/MaterialDesign-Webfont/raw/v7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: icon_big
+    size: 36
+    glyphs: ["\U000F050F", "\U000F058E"]   # thermometer, water-percent
+  - file: *mdi
+    id: icon_mid
+    size: 30
+    glyphs: ["\U000F07E4", "\U000F1958", "\U000F0A71"]   # molecule-co2, scent, smog
+
+display:
+  - platform: epaper_spi
+    id: epd
+    model: SSD1683
+    dimensions:
+      width: 160            # 152 visible + 8 px panel RAM offset
+      height: 296
+    rotation: 90
+    cs_pin: GPIO20
+    dc_pin: GPIO21
+    reset_pin: GPIO22
+    busy_pin: GPIO23
+    enable_pin:
+      number: GPIO3
+      inverted: true
+    update_interval: 60s
+    full_update_every: 1
+    lambda: |-
+      if (id(blank_screen)) return;   // buffer stays white -> full refresh to white
+      const int W = 296, H = 152;
+      // Warning thresholds: CO2 per UBA guideline, VOC/NOx per Sensirion index (100 resp. 1 = normal)
+      const float CO2_WARN = 1000, VOC_WARN = 250, NOX_WARN = 20;
+
+      // Left: icon + large value, right-aligned to the divider
+      auto big = [&](int y, const char *icon, float v, const char *fmt) {
+        it.print(0, y, id(icon_big), Color::BLACK, TextAlign::CENTER_LEFT, icon);
+        if (std::isnan(v)) it.print(144, y, id(font_big), Color::BLACK, TextAlign::CENTER_RIGHT, "--");
+        else it.printf(144, y, id(font_big), Color::BLACK, TextAlign::CENTER_RIGHT, fmt, v);
+      };
+      big(40, "\U000F050F", id(sht_temp).state, "%.1f°C");
+      big(110, "\U000F058E", id(sht_hum).state, "%.0f%%");
+      it.line(148, 4, 148, H - 5, Color::BLACK);
+
+      // Right: three rows of 51 px, inverted when above threshold
+      struct Row { const char *icon; float v; const char *unit; float warn; };
+      const Row rows[] = {
+        {"\U000F07E4", id(co2).state, "ppm", CO2_WARN},
+        {"\U000F1958", id(voc).state, "VOC", VOC_WARN},
+        {"\U000F0A71", id(nox).state, "NOx", NOX_WARN},
+      };
+      bool alarm[3];
+      for (int i = 0; i < 3; i++) alarm[i] = !std::isnan(rows[i].v) && rows[i].v >= rows[i].warn;
+
+      for (int i = 0; i < 3; i++) {
+        const int y0 = i * 51, cy = y0 + 25;
+        Color fg = Color::BLACK;
+        if (alarm[i]) {
+          it.filled_rectangle(152, y0 + 2, W - 152, 47, Color::BLACK);
+          fg = Color::WHITE;
+        }
+        it.print(158, cy, id(icon_mid), fg, TextAlign::CENTER_LEFT, rows[i].icon);
+        if (std::isnan(rows[i].v)) it.print(252, cy + 9, id(font_val), fg, TextAlign::BASELINE_RIGHT, "--");
+        else it.printf(252, cy + 9, id(font_val), fg, TextAlign::BASELINE_RIGHT, "%.0f", rows[i].v);
+        it.print(256, cy + 9, id(font_unit), fg, TextAlign::BASELINE_LEFT, rows[i].unit);
+        if (i < 2 && !alarm[i] && !alarm[i + 1])
+          it.line(156, y0 + 50, W - 4, y0 + 50, Color::BLACK);
+      }
+

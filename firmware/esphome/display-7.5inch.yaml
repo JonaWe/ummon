@@ -1,0 +1,136 @@
+color:
+  - id: black
+    red: 0%
+    green: 0%
+    blue: 0%
+
+graph:
+  - id: co2_graph
+    duration: 12h
+    width: 720
+    height: 166
+    x_grid: 2h
+    y_grid: 400
+    min_value: 400
+    max_value: 2000
+    border: true
+    traces:
+      - sensor: co2
+        color: black
+        line_thickness: 2
+        
+font:
+  - file: "gfonts://Roboto@700"
+    id: font_xxl
+    size: 96
+    glyphs: "0123456789.-°%"
+  - file: "gfonts://Roboto@700"
+    id: font_m
+    size: 40
+    glyphs: "0123456789-"
+  - file: "gfonts://Roboto"
+    id: font_l
+    size: 24
+    glyphs: " -./0123456789CLNOTVacefghikmnprtux°³"
+  - file: "gfonts://Roboto@700"
+    id: font_lb
+    size: 24
+    glyphs: " !.0123456789:DFGLMSadefghilmnoprtuü"
+  - file: "gfonts://Roboto"
+    id: font_s
+    size: 20
+    glyphs: " ,-0123456789COSVadefhjlnrtuz"
+  - file:
+      type: web
+      url: "https://github.com/Templarian/MaterialDesign-Webfont/raw/v7.4.47/fonts/materialdesignicons-webfont.ttf"
+    id: icon_40
+    size: 40
+    glyphs: [
+      "\U000F050F",  # thermometer
+      "\U000F058E",  # water-percent
+      "\U000F07E4",  # molecule-co2
+      "\U000F1958",  # scent (VOC)
+      "\U000F0A71",  # smog (NOx)
+    ]
+
+display:
+  - platform: epaper_spi
+    id: epd
+    model: Waveshare-7.5in-V2
+    rotation: 0
+    cs_pin: GPIO20
+    dc_pin: GPIO21
+    reset_pin: GPIO22
+    busy_pin:
+      number: GPIO23
+      inverted: true
+    enable_pin:
+      number: GPIO3
+      inverted: true
+    full_update_every: 1
+    update_interval: 60s
+    lambda: |-
+      if (id(blank_screen)) return;
+      const Color K = Color::BLACK;
+      const float t = id(sht_temp).state, h = id(sht_hum).state, c = id(co2).state;
+
+      auto num = [&](int x, int y, display::BaseFont *f, TextAlign a, float v, const char *fmt) {
+        if (std::isnan(v)) it.print(x, y, f, K, a, "--");
+        else it.printf(x, y, f, K, a, fmt, v);
+      };
+
+      // Header: three tiles of 266 px (icon + label, large value, extra line)
+      auto tile = [&](int i, const char *icon, const char *label, float v, const char *fmt) {
+        const int cx = i * 266 + 133;
+        it.print(cx - 4, 32, id(icon_40), K, TextAlign::CENTER_RIGHT, icon);
+        it.print(cx + 4, 32, id(font_l), K, TextAlign::CENTER_LEFT, label);
+        num(cx, 128, id(font_xxl), TextAlign::BASELINE_CENTER, v, fmt);
+        if (i) it.line(i * 266, 12, i * 266, 180, K);
+      };
+      tile(0, "\U000F050F", "Temperatur", t, "%.1f°");
+      tile(1, "\U000F058E", "Luftfeuchte", h, "%.0f%%");
+      tile(2, "\U000F07E4", "CO2 in ppm", c, "%.0f");
+
+      // Dew point and absolute humidity (Magnus formula)
+      if (!std::isnan(t) && !std::isnan(h)) {
+        const float a = 17.62f, b = 243.12f;
+        const float g = std::log(h / 100.0f) + a * t / (b + t);
+        const float dew = b * g / (a - g);
+        const float ah = 216.7f * (h / 100.0f * 6.112f * std::exp(a * t / (b + t))) / (273.15f + t);
+        it.printf(133, 168, id(font_l), K, TextAlign::CENTER, "Taupunkt %.1f°", dew);
+        it.printf(399, 168, id(font_l), K, TextAlign::CENTER, "%.1f g/m³", ah);
+      }
+      if (!std::isnan(c)) {
+        const char *status = c < 1000 ? "Gute Luft" : c < 2000 ? "Lüften empfohlen" : "Dringend lüften!";
+        it.print(665, 168, id(font_lb), K, TextAlign::CENTER, status);
+      }
+      it.line(12, 192, 788, 192, K);
+
+      // CO2 history: graph 720x166 at (60,226), scale 400..2000 ppm
+      const int gx = 60, gy = 226, gw = 720, gh = 166;
+      auto gy_of = [&](int v) { return gy + gh - 1 - (v - 400) * (gh - 1) / 1600; };
+      it.print(gx, 214, id(font_s), K, TextAlign::CENTER_LEFT, "CO2-Verlauf, letzte 12 Stunden");
+      it.graph(gx, gy, id(co2_graph), K);
+      for (int x = gx; x < gx + gw; x += 10) it.horizontal_line(x, gy_of(1000), 6, K);   // 1000 ppm line
+      for (int v = 400; v <= 2000; v += 400)
+        it.printf(gx - 6, gy_of(v), id(font_s), K, TextAlign::CENTER_RIGHT, "%d", v);
+      for (int k = 0; k <= 6; k++) {
+        const int x = gx + gw - 1 - k * (gw - 1) / 6;
+        if (k == 0) it.print(x, gy + gh + 6, id(font_s), K, TextAlign::TOP_RIGHT, "jetzt");
+        else it.printf(x, gy + gh + 6, id(font_s), K, TextAlign::TOP_CENTER, "-%dh", 2 * k);
+      }
+      it.line(12, 424, 788, 424, K);
+
+      // Footer: VOC | NOx | date and time
+      it.print(12, 454, id(icon_40), K, TextAlign::CENTER_LEFT, "\U000F1958");
+      num(120, 468, id(font_m), TextAlign::BASELINE_RIGHT, id(voc).state, "%.0f");
+      it.print(126, 468, id(font_l), K, TextAlign::BASELINE_LEFT, "VOC");
+      it.print(220, 454, id(icon_40), K, TextAlign::CENTER_LEFT, "\U000F0A71");
+      num(310, 468, id(font_m), TextAlign::BASELINE_RIGHT, id(nox).state, "%.0f");
+      it.print(316, 468, id(font_l), K, TextAlign::BASELINE_LEFT, "NOx");
+      auto now = id(ha_time).now();
+      if (now.is_valid()) {
+        static const char *const WD[] = {"So", "Mo", "Di", "Mi", "Do", "Fr", "Sa"};
+        it.printf(788, 468, id(font_lb), K, TextAlign::BASELINE_RIGHT, "%s %02d.%02d.  %02d:%02d",
+                  WD[now.day_of_week - 1], now.day_of_month, now.month, now.hour, now.minute);
+      }

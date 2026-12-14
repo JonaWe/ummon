@@ -1,0 +1,12 @@
+substitutions:
+  name: ummon-dev
+  friendly_name: Debug
+  temp_offset: "0"
+  altitude: 100m
+
+packages:
+  base: !include base.yaml
+  display: !include display.yaml
+  display-4.2: !include display-4.2inch.yaml
+  io: !include io.yaml
+  sensors: !include sensors.yaml
